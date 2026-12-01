@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>OpenSCADA Platform</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f131a; color: #e2e8f0; margin: 0; overflow-x: hidden; }
+    header { display: flex; justify-content: space-between; align-items: center; background: #1a202c; border-bottom: 1px solid #2d3748; padding: 12px 24px; }
+    .toolbar { display: flex; gap: 10px; align-items: center; }
+    .btn { padding: 8px 14px; border-radius: 6px; border: none; font-weight: 600; cursor: pointer; background: #2d3748; color: #e2e8f0; }
+    .btn:hover { background: #4a5568; }
+    .btn-primary { background: #3182ce; color: white; }
+    .btn-success { background: #2f855a; color: white; }
+    .badge { padding: 6px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; background: #2f855a; }
+    .badge.offline { background: #c53030; }
+    .designer-bar { display: none; background: #2a4365; padding: 10px 24px; gap: 12px; align-items: center; border-bottom: 1px solid #4299e1; }
+    .designer-bar.active { display: flex; }
+    .main-wrap { display: flex; height: calc(100vh - 58px); }
+    .canvas-area { flex: 1; position: relative; overflow: auto; background-image: radial-gradient(#2d3748 1px, transparent 1px); background-size: 20px 20px; }
+    .sidebar { width: 290px; background: #1a202c; border-left: 1px solid #2d3748; padding: 16px; overflow-y: auto; }
+    .widget { position: absolute; background: #1a202c; border: 1px solid #2d3748; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+    .widget.design-mode { border: 2px dashed #4299e1; cursor: move; }
+    .widget-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: #a0aec0; margin-bottom: 8px; font-weight: 600; }
+    .del-btn { display: none; background: #c53030; color: white; border: none; border-radius: 4px; padding: 2px 6px; cursor: pointer; font-size: 0.75rem; }
+    .widget.design-mode .del-btn { display: inline-block; }
+    .kpi-val { font-size: 2rem; font-weight: bold; margin: auto 0; color: #63b3ed; }
+    .tank-box { flex: 1; width: 110px; margin: 4px auto; border: 3px solid #718096; border-radius: 8px 8px 16px 16px; position: relative; background: #0f131a; overflow: hidden; }
+    .tank-fill { position: absolute; bottom: 0; width: 100%; background: linear-gradient(180deg, #3182ce, #2b6cb0); transition: height 0.4s; }
+    .tank-fill.alarm { background: linear-gradient(180deg, #e53e3e, #9b2c2c); }
+    .tank-txt { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-weight: bold; font-size: 1.2rem; text-shadow: 0 1px 3px black; }
+    .toggle-btn { width: 100%; height: 100%; border: none; border-radius: 8px; font-size: 1rem; font-weight: bold; color: white; cursor: pointer; background: #4a5568; }
+    .toggle-btn.on { background: #2f855a; }
+    .mod-card { background: #12161f; border-left: 3px solid #48bb78; padding: 10px; border-radius: 6px; margin-bottom: 10px; font-size: 0.82rem; }
+    .tag-row { display: flex; justify-content: space-between; font-size: 0.8rem; padding: 4px 0; border-bottom: 1px solid #2d3748; }
+    select, input { background: #12161f; color: white; border: 1px solid #4a5568; padding: 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong style="font-size:1.15rem;">OpenSCADA // Modular Runtime &amp; Designer</strong>
+    </div>
+    <div class="toolbar">
+      <button id="designToggleBtn" class="btn" onclick="toggleDesignMode()">Design Mode: OFF</button>
+      <button id="saveLayoutBtn" class="btn btn-success" style="display:none;" onclick="saveLayout()">Save Layout</button>
+      <div id="connStatus" class="badge offline">DISCONNECTED</div>
+    </div>
+  </header>
+
+  <div id="designerBar" class="designer-bar">
+    <strong>Add Widget:</strong>
+    <select id="newType">
+      <option value="kpi">KPI Value Card</option>
+      <option value="tank">Tank Graphic</option>
+      <option value="toggle">Control Button</option>
+      <option value="trend">Trend Chart</option>
+    </select>
+    <input id="newTitle" placeholder="Widget Title" value="New Gauge" />
+    <select id="newTag"></select>
+    <button class="btn btn-primary" onclick="addWidget()">+ Place on Canvas</button>
+  </div>
+
+  <div class="main-wrap">
+    <div id="canvasArea" class="canvas-area"></div>
+
+    <div class="sidebar">
+      <h4 style="margin-top:0;">Installed Modules &amp; Drivers</h4>
+      <div id="moduleList"></div>
+
+      <h4>Live Tag Browser</h4>
+      <div id="tagBrowser"></div>
+    </div>
+  </div>
+
+  <script>
+    let widgets = [];
+    let currentTags = {};
+    let designMode = false;
+    let historyBuffers = { Tank_Level: [], Motor_Temp: [] };
+
+    async function init() {
+      const [modRes, layRes, h1, h2] = await Promise.all([
+        fetch("/api/modules").then(r => r.json()),
+        fetch("/api/layout").then(r => r.json()),
+        fetch("/api/history/Tank_Level?limit=60").then(r => r.json()),
+        fetch("/api/history/Motor_Temp?limit=60").then(r => r.json())
+      ]);
+      historyBuffers.Tank_Level = h1.history.map(p => p.value);
+      historyBuffers.Motor_Temp = h2.history.map(p => p.value);
+
+      document.getElementById("moduleList").innerHTML = modRes.modules.map(m => `
+        <div class="mod-card">
+          <strong>${m.name}</strong> <span style="color:#48bb78;">[${m.type}]</span><br/>
+          <span style="color:#a0aec0;">${m.description}</span>
+        </div>
+      `).join("");
+
+      widgets = layRes.widgets;
+      renderWidgets();
+    }
+
+    function toggleDesignMode() {
+      designMode = !designMode;
+      const btn = document.getElementById("designToggleBtn");
+      btn.textContent = `Design Mode: ${designMode ? "ON" : "OFF"}`;
+      btn.classList.toggle("btn-primary", designMode);
+      document.getElementById("designerBar").classList.toggle("active", designMode);
+      document.getElementById("saveLayoutBtn").style.display = designMode ? "inline-block" : "none";
+      renderWidgets();
+    }
+
+    function addWidget() {
+      const type = document.getElementById("newType").value;
+      const title = document.getElementById("newTitle").value || "Widget";
+      const tag = document.getElementById("newTag").value;
+      widgets.push({
+        id: "w" + Date.now(), type, title, tag, tag2: "Motor_Temp",
+        x: 40, y: 40,
+        w: type === "trend" ? 600 : 240,
+        h: type === "tank" ? 320 : (type === "trend" ? 220 : 120)
+      });
+      renderWidgets();
+    }
+
+    function deleteWidget(id) {
+      widgets = widgets.filter(w => w.id !== id);
+      renderWidgets();
+    }
+
+    async function saveLayout() {
+      await fetch("/api/layout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ widgets })
+      });
+      alert("Screen layout saved to layout.json!");
+    }
+
+    function renderWidgets() {
+      const area = document.getElementById("canvasArea");
+      area.innerHTML = "";
+      widgets.forEach(w => {
+        const el = document.createElement("div");
+        el.className = "widget" + (designMode ? " design-mode" : "");
+        el.style.left = w.x + "px";
+        el.style.top = w.y + "px";
+        el.style.width = w.w + "px";
+        el.style.height = w.h + "px";
+
+        let bodyHtml = "";
+        if (w.type === "kpi") {
+          bodyHtml = `<div id="val-${w.id}" class="kpi-val">--</div>`;
+        } else if (w.type === "tank") {
+          bodyHtml = `<div class="tank-box"><div id="fill-${w.id}" class="tank-fill"></div><div id="txt-${w.id}" class="tank-txt">--%</div></div>`;
+        } else if (w.type === "toggle") {
+          bodyHtml = `<button id="btn-${w.id}" class="toggle-btn" onclick="writeTag('${w.tag}')">--</button>`;
+        } else if (w.type === "trend") {
+          bodyHtml = `<canvas id="cvs-${w.id}" width="${w.w - 28}" height="${w.h - 50}" style="background:#12161f;border-radius:6px;"></canvas>`;
+        }
+
+        el.innerHTML = `
+          <div class="widget-header">
+            <span>${w.title}</span>
+            <button class="del-btn" onclick="deleteWidget('${w.id}')">X</button>
+          </div>
+          ${bodyHtml}
+        `;
+
+        if (designMode) {
+          el.onmousedown = (e) => {
+            if (e.target.tagName === "BUTTON") return;
+            const startX = e.clientX - w.x, startY = e.clientY - w.y;
+            document.onmousemove = (ev) => {
+              w.x = Math.max(0, Math.round((ev.clientX - startX) / 10) * 10);
+              w.y = Math.max(0, Math.round((ev.clientY - startY) / 10) * 10);
+              el.style.left = w.x + "px";
+              el.style.top = w.y + "px";
+            };
+            document.onmouseup = () => { document.onmousemove = null; };
+          };
+        }
+        area.appendChild(el);
+      });
+      updateVisuals();
+    }
+
+    function updateVisuals() {
+      widgets.forEach(w => {
+        const tag = currentTags[w.tag];
+        const val = tag?.value;
+        if (w.type === "kpi") {
+          const el = document.getElementById(`val-${w.id}`);
+          if (el) el.textContent = typeof val === "number" ? val.toFixed(1) : (val ?? "--");
+        } else if (w.type === "tank") {
+          const num = typeof val === "number" ? val : 0;
+          const fill = document.getElementById(`fill-${w.id}`);
+          const txt = document.getElementById(`txt-${w.id}`);
+          if (fill) { fill.style.height = num + "%"; fill.classList.toggle("alarm", num >= 85 || num <= 10); }
+          if (txt) txt.textContent = num.toFixed(1) + "%";
+        } else if (w.type === "toggle") {
+          const btn = document.getElementById(`btn-${w.id}`);
+          if (btn) {
+            const on = Boolean(val);
+            btn.textContent = on ? "ACTIVE / ON" : "STOPPED / OFF";
+            btn.classList.toggle("on", on);
+          }
+        } else if (w.type === "trend") {
+          const cvs = document.getElementById(`cvs-${w.id}`);
+          if (!cvs) return;
+          const ctx = cvs.getContext("2d");
+          ctx.clearRect(0, 0, cvs.width, cvs.height);
+          const drawLine = (arr, color) => {
+            if (!arr || arr.length < 2) return;
+            ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+            arr.forEach((v, i) => {
+              const x = (i / 59) * cvs.width;
+              const y = cvs.height - ((Math.max(0, Math.min(100, v)) / 100) * cvs.height);
+              i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          };
+          drawLine(historyBuffers[w.tag], "#4299e1");
+          drawLine(historyBuffers[w.tag2], "#ed8936");
+        }
+      });
+
+      const browser = document.getElementById("tagBrowser");
+      const select = document.getElementById("newTag");
+      const prevSel = select.value;
+      browser.innerHTML = "";
+      if (select.options.length !== Object.keys(currentTags).length) {
+        select.innerHTML = "";
+        Object.keys(currentTags).forEach(k => select.add(new Option(k, k)));
+        if (prevSel) select.value = prevSel;
+      }
+      Object.values(currentTags).forEach(t => {
+        browser.innerHTML += `<div class="tag-row"><span>${t.name} <small style="color:#718096;">(${t.source})</small></span><strong>${typeof t.value === "number" ? t.value.toFixed(1) : t.value}</strong></div>`;
+      });
+    }
+
+    async function writeTag(tagName) {
+      if (designMode) return;
+      const cur = Boolean(currentTags[tagName]?.value);
+      await fetch(`/api/tags/${tagName}/write`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value: !cur })
+      });
+    }
+
+    init();
+
+    const ws = new WebSocket(`ws://${window.location.host}/ws/tags`);
+    ws.onopen = () => {
+      const b = document.getElementById("connStatus");
+      b.textContent = "CONNECTED (GOOD)";
+      b.classList.remove("offline");
+    };
+    ws.onclose = () => {
+      const b = document.getElementById("connStatus");
+      b.textContent = "DISCONNECTED";
+      b.classList.add("offline");
+    };
+    ws.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      if (data.type !== "tag_update") return;
+      currentTags = data.tags;
+      if (typeof currentTags.Tank_Level?.value === "number") {
+        historyBuffers.Tank_Level.push(currentTags.Tank_Level.value);
+        if (historyBuffers.Tank_Level.length > 60) historyBuffers.Tank_Level.shift();
+      }
+      if (typeof currentTags.Motor_Temp?.value === "number") {
+        historyBuffers.Motor_Temp.push(currentTags.Motor_Temp.value);
+        if (historyBuffers.Motor_Temp.length > 60) historyBuffers.Motor_Temp.shift();
+      }
+      updateVisuals();
+    };
+  </script>
+</body>
+</html>
