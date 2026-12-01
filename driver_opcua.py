@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 import logging
 from datetime import datetime, timezone
 from asyncua import Client
@@ -43,7 +43,7 @@ async def start(context):
         try:
             async with Client(url=PLC_ENDPOINT) as client:
                 opc_client = client
-                idx = await client.get_namespace_index("http://openscada.local/virtual-plc")
+                ns = await client.get_namespace_array(); idx = next((i for i, u in enumerate(ns) if "openscada" in u), 2)
                 tank_node = await client.nodes.objects.get_child([f"{idx}:MixingTank01"])
                 for t in TARGET_TAGS:
                     opc_nodes[t] = await tank_node.get_child([f"{idx}:{t}"])
@@ -69,3 +69,5 @@ async def start(context):
                     tag_store[t]["quality"] = "Bad_CommFailure"
             await broadcast()
             await asyncio.sleep(3)
+
+

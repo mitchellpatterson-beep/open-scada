@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 import glob
 import importlib.util
 import json
@@ -28,7 +28,7 @@ LAYOUT_FILE = "layout.json"
 
 DEFAULT_LAYOUT = [
     {"id": "w1", "type": "tank", "title": "Mixing Tank 01", "tag": "Tank_Level", "x": 20, "y": 20, "w": 240, "h": 340},
-    {"id": "w2", "type": "kpi", "title": "Motor Temperature (°C)", "tag": "Motor_Temp", "x": 280, "y": 20, "w": 240, "h": 120},
+    {"id": "w2", "type": "kpi", "title": "Motor Temperature (Â°C)", "tag": "Motor_Temp", "x": 280, "y": 20, "w": 240, "h": 120},
     {"id": "w3", "type": "kpi", "title": "Inlet Flow Rate (L/m)", "tag": "Flow_Rate", "x": 540, "y": 20, "w": 240, "h": 120},
     {"id": "w4", "type": "toggle", "title": "Fill Pump Control", "tag": "Pump_Run", "x": 280, "y": 160, "w": 240, "h": 110},
     {"id": "w5", "type": "toggle", "title": "Outlet Valve Control", "tag": "Outlet_Valve", "x": 540, "y": 160, "w": 240, "h": 110},
@@ -77,7 +77,7 @@ async def historian_loop():
 async def broadcast_tags():
     if not connected_clients:
         return
-    payload = json.dumps({"type": "tag_update", "tags": tag_store, "alarms": alarm_log})
+    payload = json.dumps({"type": "tag_update", "tags": tag_store, "alarms": alarm_log}, default=str)
     dead = set()
     for ws in connected_clients:
         try:
@@ -148,7 +148,7 @@ async def save_layout(payload: Dict[str, Any]):
         json.dump(payload.get("widgets", []), f, indent=2)
     return {"status": "saved"}
 
-@app.post("/api/tags/{tag_name}/write")
+@app.post("/api/tags/{tag_name:path}/write")
 async def write_tag(tag_name: str, payload: Dict[str, Any]):
     tag = tag_store.get(tag_name)
     if not tag:
@@ -163,7 +163,7 @@ async def ws_tags(websocket: WebSocket):
     await websocket.accept()
     connected_clients.add(websocket)
     try:
-        await websocket.send_text(json.dumps({"type": "tag_update", "tags": tag_store, "alarms": alarm_log}))
+        await websocket.send_text(json.dumps({"type": "tag_update", "tags": tag_store, "alarms": alarm_log}, default=str))
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
@@ -171,3 +171,8 @@ async def ws_tags(websocket: WebSocket):
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8000)
+
+
+
+
+

@@ -1,0 +1,145 @@
+[
+  {
+    "id": "w1796155344376",
+    "type": "kpi",
+    "title": "Lancaster Plant - Pump Run",
+    "tag": "Lancaster_Plant/Pump_Run",
+    "tag2": "Motor_Temp",
+    "x": 10,
+    "y": 20,
+    "w": 240,
+    "h": 120
+  },
+  {
+    "id": "w1796155364530",
+    "type": "tank",
+    "title": "Lancaster Plant - Pump Run",
+    "tag": "Lancaster_Plant/Pump_Run",
+    "tag2": "Motor_Temp",
+    "x": 1170,
+    "y": 30,
+    "w": 240,
+    "h": 320
+  },
+  {
+    "id": "w1796155370508",
+    "type": "toggle",
+    "title": "Lancaster Plant - Pump Run",
+    "tag": "Lancaster_Plant/Pump_Run",
+    "tag2": "Motor_Temp",
+    "x": 20,
+    "y": 150,
+    "w": 240,
+    "h": 120
+  },
+  {
+    "id": "w1796155378120",
+    "type": "trend",
+    "title": "Lancaster Plant - Pump Run",
+    "tag": "Lancaster_Plant/Pump_Run",
+    "tag2": "Motor_Temp",
+    "x": 0,
+    "y": 350,
+    "w": 600,
+    "h": 220
+  },
+  {
+    "id": "w1796155780849",
+    "type": "toggle",
+    "title": "Line2 Active",
+    "tag": "Line2_Active",
+    "tag2": "Motor_Temp",
+    "x": 590,
+    "y": 70,
+    "w": 240,
+    "h": 120
+  },
+  {
+    "id": "w1796156020464",
+    "type": "toggle",
+    "title": "Lancaster Plant - Motor Temp",
+    "tag": "Lancaster_Plant/Motor_Temp",
+    "tag2": "Motor_Temp",
+    "x": 590,
+    "y": 200,
+    "w": 240,
+    "h": 120
+  },
+  {
+    "id": "w1796156117117",
+    "type": "kpi",
+    "title": "Lancaster Plant - Line2 Boxes",
+    "tag": "Lancaster_Plant/Line2_Boxes",
+    "tag2": "Motor_Temp",
+    "x": 1340,
+    "y": 640,
+    "w": 240,
+    "h": 120
+  },
+  {
+    "id": "w1796156135021",
+    "type": "kpi",
+    "title": "Lancaster Plant - Line2 Speed",
+    "tag": "Lancaster_Plant/Line2_Speed",
+    "tag2": "Motor_Temp",
+    "x": 1090,
+    "y": 640,
+    "w": 240,
+    "h": 120
+  },
+  {
+    "id": "w1796156147487",
+    "type": "kpi",
+    "title": "Lancaster Plant - Line2 Active",
+    "tag": "Lancaster_Plant/Line2_Active",
+    "tag2": "Motor_Temp",
+    "x": 840,
+    "y": 640,
+    "w": 240,
+    "h": 120
+  },
+  {
+    "id": "w1796156269809",
+    "type": "kpi",
+    "title": "Lancaster Plant - Motor Temp",
+    "tag": "Lancaster_Plant/Motor_Temp",
+    "tag2": "Motor_Temp",
+    "x": 1090,
+    "y": 510,
+    "w": 240,
+    "h": 120
+  },
+  {
+    "id": "w1796156566656",
+    "type": "toggle",
+    "title": "Lancaster Plant - Outlet Valve",
+    "tag": "Lancaster_Plant/Outlet_Valve",
+    "tag2": "Motor_Temp",
+    "x": 860,
+    "y": 320,
+    "w": 240,
+    "h": 120
+  },
+  {
+    "id": "w1796157748847",
+    "type": "toggle",
+    "title": "New Gauge",
+    "tag": "Lancaster_Plant/Pump_Run",
+    "tag2": "Motor_Temp",
+    "x": 860,
+    "y": 190,
+    "w": 240,
+    "h": 120
+  },
+  {
+    "id": "w1796157761368",
+    "type": "toggle",
+    "title": "Widget",
+    "tag": "Lancaster_Plant/Pump_Run",
+    "tag2": "Motor_Temp",
+    "x": 860,
+    "y": 60,
+    "w": 240,
+    "h": 120
+  }
+]
