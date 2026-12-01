@@ -1,0 +1,24 @@
+{
+  "site_name": "Lancaster_Plant",
+  "role": "both",
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8000
+  },
+  "mqtt": {
+    "broker_host": "127.0.0.1",
+    "broker_port": 1883,
+    "topic_prefix": "openscada",
+    "publish_interval_sec": 1.0
+  },
+  "opcua": {
+    "endpoint": "opc.tcp://127.0.0.1:4840/freeopcua/server/",
+    "poll_interval_sec": 0.5
+  },
+  "store_and_forward": {
+    "enabled": true,
+    "db_file": "mqtt_buffer.db",
+    "max_buffer_rows": 50000,
+    "batch_size": 100
+  }
+}

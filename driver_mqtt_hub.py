@@ -1,52 +1,66 @@
-import asyncio, json, logging
+﻿import asyncio
+import json
+import logging
+from datetime import datetime, timezone
 import paho.mqtt.client as mqtt
 
-MODULE_INFO = {'name': 'MQTT Enterprise HQ Hub', 'type': 'Driver', 'version': '1.0.0', 'description': 'Aggregates remote plant tags into Central HQ'}
-logger = logging.getLogger('Driver.MQTT_Hub')
-BROKER = '127.0.0.1'
-mqtt_client = None
+logger = logging.getLogger("Driver_MQTTHub")
 
-async def write_handler(full_tag: str, value):
-    if mqtt_client and '/' in full_tag:
-        site, tag = full_tag.split('/', 1)
-        topic = f'openscada/{site}/cmd/{tag}'
-        mqtt_client.publish(topic, json.dumps({'value': value}))
-        logger.info(f'Published remote write -> {topic}: {value}')
-        return True
-    return False
+MODULE_INFO = {
+    "name": "MQTT Enterprise Hub Driver",
+    "type": "Driver",
+    "version": "1.2.0",
+    "description": "Subscribes to remote edge site MQTT topics using config.json"
+}
 
 async def start(context):
-    global mqtt_client
-    tag_store = context['tag_store']
-    broadcast = context['broadcast']
-    context['write_handlers']['MQTT_Hub'] = write_handler
+    tag_store = context["tag_store"]
+    broadcast = context["broadcast"]
+    cfg = context.get("config", {})
+    site_name = cfg.get("site_name", "Central_HQ")
+    mqtt_cfg = cfg.get("mqtt", {})
+    broker_host = mqtt_cfg.get("broker_host", "127.0.0.1")
+    broker_port = int(mqtt_cfg.get("broker_port", 1883))
+    prefix = mqtt_cfg.get("topic_prefix", "openscada")
     loop = asyncio.get_running_loop()
-    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id='hq_central_hub')
-    mqtt_client = client
 
-    def on_message(c, userdata, msg):
+    def on_connect(client, userdata, flags, reason_code, properties):
+        if reason_code == 0:
+            topic = f"{prefix}/+/+"
+            client.subscribe(topic, qos=1)
+            logger.info(f"Connected to MQTT Hub Broker ({broker_host}:{broker_port}), subscribed to {topic}")
+        else:
+            logger.warning(f"MQTT Hub connection failed: {reason_code}")
+
+    def on_message(client, userdata, msg):
         try:
-            parts = msg.topic.split('/')
-            if len(parts) == 3:
-                site, tag_name = parts[1], parts[2]
-                data = json.loads(msg.payload.decode())
-                full_name = f'{site}/{tag_name}'
-                data['name'] = full_name
-                data['source'] = 'MQTT_Hub'
-                tag_store[full_name] = data
-                asyncio.run_coroutine_threadsafe(broadcast(), loop)
+            parts = msg.topic.split("/")
+            if len(parts) < 3:
+                return
+            site, raw_tag = parts[1], parts[2]
+            payload = json.loads(msg.payload.decode("utf-8"))
+            full_tag = f"{site}/{raw_tag}"
+            tag_store[full_tag] = {
+                "name": full_tag,
+                "value": payload.get("value"),
+                "quality": payload.get("quality", "Good"),
+                "timestamp": payload.get("timestamp", datetime.now(timezone.utc).isoformat()),
+                "source": f"MQTT_{site}"
+            }
+            loop.call_soon_threadsafe(lambda: asyncio.create_task(broadcast()))
         except Exception as e:
-            logger.error(f'Hub receive error: {e}')
+            logger.error(f"Error parsing MQTT message on {msg.topic}: {e}")
 
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"hq_{site_name}")
+    client.on_connect = on_connect
     client.on_message = on_message
-    while True:
-        try:
-            client.connect(BROKER, 1883, 60)
-            client.subscribe('openscada/#')
-            client.loop_start()
-            logger.info('HQ Hub Driver subscribed to all remote sites')
-            while True:
-                await asyncio.sleep(5)
-        except Exception as e:
-            logger.error(f'HQ Hub error: {e}')
-            await asyncio.sleep(3)
+    client.reconnect_delay_set(min_delay=1, max_delay=10)
+    client.connect_async(broker_host, broker_port, 60)
+    client.loop_start()
+
+    try:
+        while True:
+            await asyncio.sleep(5)
+    finally:
+        client.loop_stop()
+        client.disconnect()
